@@ -417,10 +417,67 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /* DSH builds its CSS Modules names as `<hash>_<name>`, and the hash changes
+       whenever DSH is rebuilt. Read the currently injected stylesheet instead of
+       hard-coding the hash, so the plugin manager / plugin market pages keep the
+       glass treatment across DSH upgrades. */
+    let pluginPagesStyle = null;
+
+    function pluginCssPrefix(needle, ruleRe) {
+      const tags = document.querySelectorAll('style[data-plugin-css]');
+      for (const tag of tags) {
+        const id = tag.getAttribute('data-plugin-css') || '';
+        if (!id || id.indexOf(needle) < 0) continue;
+        const text = tag.textContent || '';
+        const hit = text.match(ruleRe);
+        if (hit) return hit[1];
+      }
+      return '';
+    }
+
+    let pluginPagesMgr = '';
+
+    function pluginPagesCss(mgr) {
+      const m = '[class*="' + mgr + '_';
+      /* 只做一件事：插件页头部与页面其余部分同材质（去掉原生那条 bg-base 白底） */
+      return [
+        m + 'pageBar"][data-natural]::before { background: transparent !important; }'
+      ].join('\n');
+    }
+    function pluginCssPrefixAny(ruleRe) {
+      const tags = document.querySelectorAll('style[data-plugin-css]');
+      for (const tag of tags) {
+        const text = tag.textContent || '';
+        const hit = text.match(ruleRe);
+        if (hit) return hit[1];
+      }
+      return '';
+    }
+    function ensurePluginPagesTheme() {
+      if (!pluginPagesMgr) {
+        pluginPagesMgr = pluginCssPrefix('PluginManagerPage.module.css', /\.([A-Za-z0-9]{4,12})_page\{/);
+        if (!pluginPagesMgr) pluginPagesMgr = pluginCssPrefixAny(/\.([A-Za-z0-9]{4,12})_pageHead\{/);
+      }
+      if (!pluginPagesMgr) return;
+      if (pluginPagesStyle && pluginPagesStyle.isConnected && pluginPagesStyle.dataset.mgr === pluginPagesMgr) return;
+      if (!pluginPagesStyle || !pluginPagesStyle.isConnected) {
+        pluginPagesStyle = document.createElement('style');
+        pluginPagesStyle.id = 'dshsk-plugin-pages';
+        document.head.appendChild(pluginPagesStyle);
+      }
+      pluginPagesStyle.dataset.mgr = pluginPagesMgr;
+      pluginPagesStyle.textContent = pluginPagesCss(pluginPagesMgr);
+    }
+    function clearPluginPagesTheme() {
+      if (pluginPagesStyle && pluginPagesStyle.parentNode) pluginPagesStyle.parentNode.removeChild(pluginPagesStyle);
+      pluginPagesStyle = null;
+    }
+
     function chromeTick() {
       try {
         tagLiquidButtons();
         clearComposerSeatBlur();
+        ensurePluginPagesTheme();
       } catch (error) { /* ignore */ }
     }
 
@@ -433,13 +490,35 @@ window.__ModuleLoader__.load({
     function stopChromeBits() {
       if (chromeTimer) { window.clearInterval(chromeTimer); chromeTimer = 0; }
       restoreComposerSeatBlur();
+      clearPluginPagesTheme();
       for (const el of liquidButtons) {
         if (el && el.classList) el.classList.remove('dshsk-liquid');
       }
       liquidButtons.clear();
     }
 
+    /* Hot reload replaces the plugin module but keeps the old splash layer in the
+       document, which then sits above every page and washes out the content behind
+       it. Drop leftovers from previous instances before the new splash mounts. */
+    let staleSplashCleaned = false;
+
+    function dropStaleSplashRoots() {
+      const roots = document.querySelectorAll('.dshsk-root');
+      for (const root of roots) {
+        if (root.parentNode) root.parentNode.removeChild(root);
+      }
+      for (const probe of document.querySelectorAll('#dshsk-diag, #dshsk-probe')) { if (probe.parentNode) probe.parentNode.removeChild(probe); }
+      const staleCurtain = document.querySelectorAll('.dshsk-stage-curtain');
+      for (const curtain of staleCurtain) {
+        if (curtain.parentNode) curtain.parentNode.removeChild(curtain);
+      }
+    }
+
     function syncVisuals() {
+      if (!staleSplashCleaned) {
+        staleSplashCleaned = true;
+        dropStaleSplashRoots();
+      }
       syncDocument();
       applyTokens();
       renderBackdrop();
