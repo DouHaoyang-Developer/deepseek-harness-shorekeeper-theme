@@ -421,7 +421,6 @@ window.__ModuleLoader__.load({
        whenever DSH is rebuilt. Read the currently injected stylesheet instead of
        hard-coding the hash, so the plugin manager / plugin market pages keep the
        glass treatment across DSH upgrades. */
-    let pluginPagesStyle = null;
 
     function pluginCssPrefix(needle, ruleRe) {
       const tags = document.querySelectorAll('style[data-plugin-css]');
@@ -453,32 +452,9 @@ window.__ModuleLoader__.load({
       }
       return '';
     }
-    function ensurePluginPagesTheme() {
-      if (!pluginPagesMgr) {
-        pluginPagesMgr = pluginCssPrefix('PluginManagerPage.module.css', /\.([A-Za-z0-9]{4,12})_page\{/);
-        if (!pluginPagesMgr) pluginPagesMgr = pluginCssPrefixAny(/\.([A-Za-z0-9]{4,12})_pageHead\{/);
-      }
-      if (!pluginPagesMgr) return;
-      if (pluginPagesStyle && pluginPagesStyle.isConnected && pluginPagesStyle.dataset.mgr === pluginPagesMgr) return;
-      if (!pluginPagesStyle || !pluginPagesStyle.isConnected) {
-        pluginPagesStyle = document.createElement('style');
-        pluginPagesStyle.id = 'dshsk-plugin-pages';
-        document.head.appendChild(pluginPagesStyle);
-      }
-      pluginPagesStyle.dataset.mgr = pluginPagesMgr;
-      pluginPagesStyle.textContent = pluginPagesCss(pluginPagesMgr);
-    }
-    function clearPluginPagesTheme() {
-      if (pluginPagesStyle && pluginPagesStyle.parentNode) pluginPagesStyle.parentNode.removeChild(pluginPagesStyle);
-      pluginPagesStyle = null;
-    }
-
     function chromeTick() {
-      try {
-        tagLiquidButtons();
-        clearComposerSeatBlur();
-        ensurePluginPagesTheme();
-      } catch (error) { /* ignore */ }
+      try { tagLiquidButtons(); } catch (error) { /* ignore */ }
+      try { clearComposerSeatBlur(); } catch (error) { /* ignore */ }
     }
 
     function startChromeBits() {
@@ -490,7 +466,6 @@ window.__ModuleLoader__.load({
     function stopChromeBits() {
       if (chromeTimer) { window.clearInterval(chromeTimer); chromeTimer = 0; }
       restoreComposerSeatBlur();
-      clearPluginPagesTheme();
       for (const el of liquidButtons) {
         if (el && el.classList) el.classList.remove('dshsk-liquid');
       }
@@ -500,7 +475,7 @@ window.__ModuleLoader__.load({
     /* Hot reload replaces the plugin module but keeps the old splash layer in the
        document, which then sits above every page and washes out the content behind
        it. Drop leftovers from previous instances before the new splash mounts. */
-    let staleSplashCleaned = false;
+    var staleSplashCleaned = false;
 
     function dropStaleSplashRoots() {
       const roots = document.querySelectorAll('.dshsk-root');
@@ -522,7 +497,7 @@ window.__ModuleLoader__.load({
       syncDocument();
       applyTokens();
       renderBackdrop();
-      if (settings.enabled) startChromeBits();
+      if (settings.enabled) { try { startChromeBits(); } catch (error) { /* ignore */ } }
       else stopChromeBits();
     }
 
@@ -1305,6 +1280,12 @@ html.${DOC_CLASS} body[data-ds-dark-theme] {
    on top of our translucent panel. Drop that extra layer so the row blends in. */
 html.${DOC_CLASS} [data-disclosure-header] {
   background-color: transparent !important;
+}
+/* 插件页头部：去掉原生 bg-base 白条，与页面其余部分同材质 */
+[class*="_pageBar"]::before,
+[class*="_pageBar"]::after {
+  background: transparent !important;
+  border-color: transparent !important;
 }
 `;
 
