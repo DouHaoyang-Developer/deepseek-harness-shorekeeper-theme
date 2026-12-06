@@ -453,32 +453,24 @@ window.__ModuleLoader__.load({
       }
       return '';
     }
+    const PLUGIN_PAGE_CSS = '[class*="_pageBar"][data-natural]::before{background:transparent!important}';
+
     function ensurePluginPagesTheme() {
-      if (!pluginPagesMgr) {
-        pluginPagesMgr = pluginCssPrefix('PluginManagerPage.module.css', /\.([A-Za-z0-9]{4,12})_page\{/);
-        if (!pluginPagesMgr) pluginPagesMgr = pluginCssPrefixAny(/\.([A-Za-z0-9]{4,12})_pageHead\{/);
-      }
-      if (!pluginPagesMgr) return;
-      if (pluginPagesStyle && pluginPagesStyle.isConnected && pluginPagesStyle.dataset.mgr === pluginPagesMgr) return;
-      if (!pluginPagesStyle || !pluginPagesStyle.isConnected) {
-        pluginPagesStyle = document.createElement('style');
-        pluginPagesStyle.id = 'dshsk-plugin-pages';
-        document.head.appendChild(pluginPagesStyle);
-      }
-      pluginPagesStyle.dataset.mgr = pluginPagesMgr;
-      pluginPagesStyle.textContent = pluginPagesCss(pluginPagesMgr);
+      if (pluginPagesStyle && pluginPagesStyle.isConnected) return;
+      pluginPagesStyle = document.createElement('style');
+      pluginPagesStyle.id = 'dshsk-plugin-pages';
+      pluginPagesStyle.textContent = PLUGIN_PAGE_CSS;
+      document.head.appendChild(pluginPagesStyle);
     }
+
     function clearPluginPagesTheme() {
       if (pluginPagesStyle && pluginPagesStyle.parentNode) pluginPagesStyle.parentNode.removeChild(pluginPagesStyle);
       pluginPagesStyle = null;
     }
-
     function chromeTick() {
-      try {
-        tagLiquidButtons();
-        clearComposerSeatBlur();
-        ensurePluginPagesTheme();
-      } catch (error) { /* ignore */ }
+      try { tagLiquidButtons(); } catch (error) { /* ignore */ }
+      try { clearComposerSeatBlur(); } catch (error) { /* ignore */ }
+      try { ensurePluginPagesTheme(); } catch (error) { /* ignore */ }
     }
 
     function startChromeBits() {
@@ -522,7 +514,7 @@ window.__ModuleLoader__.load({
       syncDocument();
       applyTokens();
       renderBackdrop();
-      if (settings.enabled) startChromeBits();
+      if (settings.enabled) { startChromeBits(); try { ensurePluginPagesTheme(); } catch (error) { /* ignore */ } }
       else stopChromeBits();
     }
 
